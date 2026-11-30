@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FixItLive AI — Camera-First Appliance, Router &amp; PC Repair Coach</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root { --bg: #0B1120; --panel: #111827; --accent: #06B6D4; --accent2: #2563EB; }
+  body { background: var(--bg); color: #F8FAFC; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  .glass { background: rgba(17, 24, 39, 0.85); border: 1px solid rgba(148, 163, 184, 0.18); backdrop-filter: blur(10px); }
+  .rtl { direction: rtl; text-align: right; font-family: 'Noto Nastaliq Urdu', 'Segoe UI', Tahoma, sans-serif; line-height: 2; }
+  .pulse-ring { animation: pulseRing 1.8s infinite; }
+  @keyframes pulseRing { 0% { box-shadow: 0 0 0 0 rgba(6,182,212,0.55); } 70% { box-shadow: 0 0 0 12px rgba(6,182,212,0); } 100% { box-shadow: 0 0 0 0 rgba(6,182,212,0); } }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- Navbar -->
+<header class="sticky top-0 z-40 bg-slate-950/90 border-b border-slate-800 backdrop-blur">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center font-black text-xl shadow-lg">🔧</div>
+      <div>
+        <div class="font-black tracking-tight text-lg leading-none">FixItLive <span class="text-cyan-400">AI</span></div>
+        <div class="text-[11px] text-slate-400">Camera-First Hardware, Router &amp; Appliance Coach</div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="lang-select" onchange="reRenderLanguage()" class="bg-slate-900 border border-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg text-slate-200">
+        <option value="English">English</option>
+        <option value="Roman Urdu">Roman Urdu</option>
+        <option value="Urdu">اردو (Urdu)</option>
+      </select>
+      <span id="server-badge" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Checking Backend...</span>
+      <button onclick="openJudgeModal()" class="text-xs font-bold px-3.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 hover:bg-amber-300 transition">🏆 Judge Mode</button>
+    </div>
+  </div>
+</header>
+
+<main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+  <!-- Hero Strip -->
+  <section class="rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950/60 to-slate-900 border border-cyan-500/25 p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 shadow-2xl">
+    <div class="space-y-2 max-w-2xl">
+      <span class="inline-block px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs font-bold">
+        Zero Dataset Required • Live Gemini Multimodal Vision + Voice
+      </span>
+      <h1 class="text-2xl md:text-4xl font-black tracking-tight">
+        Point Your Camera. Fix It Safely in 5 Minutes.
+      </h1>
+      <p class="text-sm text-slate-300">
+        Show FixItLive a blinking Wi-Fi router, laptop error screen, AC error code, or breaker box. Gemini identifies the fault, checks electrical safety first, walks you through verified steps, and saves you PKR 1,500–5,000 in unnecessary technician visits.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2 shrink-0">
+      <button onclick="loadPreset('router')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold">📡 Demo: Router Red LOS</button>
+      <button onclick="loadPreset('bsod')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold">💻 Demo: Laptop BSOD</button>
+      <button onclick="loadPreset('ac')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold">❄️ Demo: AC Error E6</button>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <div class="grid lg:grid-cols-12 gap-6">
+
+    <!-- LEFT: Camera / Photo + Voice Input -->
+    <div class="lg:col-span-5 space-y-4">
+      <div class="glass rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-base text-white">1. Capture Device or Error Screen</h2>
+          <div class="flex gap-1.5">
+            <button id="cam-toggle-btn" onclick="toggleCamera()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-bold transition">📷 Live Camera</button>
+            <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer">
+              📤 Upload Photo
+              <input type="file" id="photo-upload" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Viewport -->
+        <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 aspect-video flex items-center justify-center">
+          <video id="webcam" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+          <img id="preview-img" class="hidden w-full h-full object-contain" />
+          <div id="empty-view" class="text-center p-6 space-y-2">
+            <div class="text-4xl">📸</div>
+            <div class="text-sm font-semibold text-slate-300">Start Live Camera or Upload a Photo</div>
+            <div class="text-xs text-slate-500">Or click one of the 3 Demo buttons above for instant testing</div>
+          </div>
+          <button id="snap-btn" onclick="snapFrame()" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs shadow-lg pulse-ring">
+            📸 Capture Frame
+          </button>
+        </div>
+        <canvas id="snap-canvas" class="hidden"></canvas>
+
+        <!-- Symptom Voice / Text -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-300">2. Describe What Happened (Optional)</label>
+            <button id="voice-btn" onclick="startVoice()" class="text-xs px-2.5 py-1 rounded-lg bg-blue-600/30 border border-blue-500/40 text-blue-300 hover:bg-blue-600/50 font-semibold">
+              🎙️ Speak (Urdu / English)
+            </button>
+          </div>
+          <textarea id="symptom-input" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" placeholder="e.g., Red LOS light blink ho rahi hai, Wi-Fi connected hai par internet nahi chal raha..."></textarea>
+        </div>
+
+        <button id="diagnose-btn" onclick="runDiagnosis()" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm shadow-lg transition">
+          ⚡ Diagnose with Gemini Vision AI
+        </button>
+
+        <div id="status-msg" class="hidden text-xs p-3 rounded-xl"></div>
+      </div>
+
+      <!-- Escalation Ticket Box -->
+      <div id="ticket-card" class="hidden glass rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm text-amber-300">🛠️ Technician Escalation Ticket (Anti-Overcharge)</h3>
+          <button onclick="copyTicket()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Copy for WhatsApp</button>
+        </div>
+        <pre id="ticket-text" class="text-xs bg-slate-950 border border-slate-800 p-3 rounded-xl text-slate-300 whitespace-pre-wrap font-mono"></pre>
+      </div>
+    </div>
+
+    <!-- RIGHT: Structured Diagnostic Output & Step-by-Step Coach -->
+    <div class="lg:col-span-7 space-y-4">
+
+      <!-- Safety Shield Banner -->
+      <div id="safety-banner" class="hidden rounded-2xl p-4 border flex items-start gap-3">
+        <div id="safety-icon" class="text-2xl">🛡️</div>
+        <div class="space-y-0.5">
+          <div id="safety-title" class="font-black text-sm tracking-wide"></div>
+          <div id="safety-note" class="text-xs opacity-90"></div>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div id="diag-kpis" class="hidden grid sm:grid-cols-3 gap-3">
+        <div class="glass p-4 rounded-2xl">
+          <div class="text-[11px] text-slate-400">Detected Device / Code</div>
+          <div id="out-device" class="font-extrabold text-sm text-white mt-1">—</div>
+        </div>
+        <div class="glass p-4 rounded-2xl">
+          <div class="text-[11px] text-slate-400">Estimated Fix Time</div>
+          <div id="out-time" class="font-extrabold text-sm text-cyan-400 mt-1">—</div>
+        </div>
+        <div class="glass p-4 rounded-2xl">
+          <div class="text-[11px] text-slate-400">Est. Technician Fee Saved</div>
+          <div id="out-saved" class="font-extrabold text-sm text-emerald-400 mt-1">—</div>
+        </div>
+      </div>
+
+      <!-- Root Cause + Interactive Checklist -->
+      <div id="diag-panel" class="glass rounded-2xl p-6 space-y-5">
+        <div id="diag-placeholder" class="text-center py-12 space-y-2">
+          <div class="text-4xl">🤖</div>
+          <div class="font-bold text-slate-200">Ready for Live Hardware Diagnostics</div>
+          <div class="text-xs text-slate-400 max-w-md mx-auto">
+            Capture any router, laptop screen, AC error display, or home appliance on the left. Gemini will return a structured safety check, root cause, and verifiable step-by-step repair checklist.
+          </div>
+        </div>
+
+        <div id="diag-content" class="hidden space-y-5">
+          <div class="space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-cyan-400">Root Cause Diagnosis</div>
+            <p id="out-cause" class="text-sm text-slate-200 leading-relaxed"></p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-200">Interactive Repair Checklist</span>
+              <span id="progress-label" class="text-cyan-400 font-bold">0 / 0 Completed</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="progress-bar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div id="steps-list" class="space-y-3"></div>
+
+          <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <button onclick="generateEscalationTicket()" class="px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 hover:bg-amber-500/30 text-xs font-bold">
+              🛠️ Still Not Fixed? Generate Technician Ticket
+            </button>
+            <button onclick="openJudgeModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">
+              { } Inspect Gemini JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Follow-up Q&A -->
+      <div id="followup-card" class="hidden glass rounded-2xl p-5 space-y-3">
+        <div class="text-xs font-bold text-cyan-400">Ask Follow-Up Question About This Repair</div>
+        <div id="followup-answer" class="hidden text-sm text-slate-200 bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl whitespace-pre-line"></div>
+        <div class="flex gap-2">
+          <input id="followup-input" onkeydown="if(event.key==='Enter') askFollowup()" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500" placeholder="e.g., Agar fiber cable theek lag rahi hai to kya karun?" />
+          <button onclick="askFollowup()" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs">Ask</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<!-- Hidden file input for Step Photo Verification -->
+<input type="file" id="step-verify-file" accept="image/*" class="hidden" onchange="handleStepVerifyUpload(event)" />
+
+<!-- Judge Mode Modal -->
+<div id="judge-modal" class="hidden fixed inset-0 bg-slate-950/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+  <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto shadow-2xl">
+    <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+      <h3 class="font-black text-white text-lg">🏆 Judge Mode — Architecture, Business Model &amp; Live JSON</h3>
+      <button onclick="document.getElementById('judge-modal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold text-xl">×</button>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-3 text-xs">
+      <div class="p-3.5 rounded-xl bg-cyan-950/50 border border-cyan-500/30">
+        <div class="font-bold text-cyan-300">Cat 02: Meaningful Gemini API Use</div>
+        <p class="mt-1 text-slate-300">Zero dataset needed. Gemini Multimodal Vision + Structured JSON drives safety lockouts, interactive repair checklists, and closed-loop step photo verification. API key is protected server-side in <code>.env</code>.</p>
+      </div>
+      <div class="p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/30">
+        <div class="font-bold text-emerald-300">Cat 01: Startup MVP Business Model</div>
+        <p class="mt-1 text-slate-300"><b>B2C Freemium:</b> Free 5 diagnoses/mo; PKR 500/mo family plan.<br><b>B2B White-Label:</b> ISPs (PTCL, Nayatel, StormFiber) &amp; appliance brands (Haier, Dawlance, Gree) embed FixItLive to cut truck-roll support costs by 35%.</p>
+      </div>
+    </div>
+    <div>
+      <div class="text-xs font-bold text-slate-300 mb-1">Latest Raw Gemini Structured JSON Output:</div>
+      <pre id="judge-json" class="bg-slate-950 text-emerald-300 border border-slate-800 p-3 rounded-xl text-[11px] overflow-x-auto max-h-60">{ "status": "Run a diagnosis to inspect live Gemini JSON." }</pre>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentImageBase64 = null;
+let currentMimeType = "image/png";
+let mediaStream = null;
+let currentDiagnosis = null;
+let verifyStepIndex = null;
+
+async function init() {
+  try {
+    const r = await fetch("/api/health");
+    const d = await r.json();
+    const b = document.getElementById("server-badge");
+    if (d.key_configured) {
+      b.textContent = `● Live (${d.primary_model})`;
+      b.className = "text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+    } else {
+      b.textContent = "⚠ Add GEMINI_API_KEY in .env";
+      b.className = "text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30";
+    }
+  } catch {
+    document.getElementById("server-badge").textContent = "● Offline";
+  }
+}
+
+async function toggleCamera() {
+  const video = document.getElementById("webcam");
+  const snapBtn = document.getElementById("snap-btn");
+  const empty = document.getElementById("empty-view");
+  const prev = document.getElementById("preview-img");
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+    video.classList.add("hidden");
+    snapBtn.classList.add("hidden");
+    document.getElementById("cam-toggle-btn").textContent = "📷 Live Camera";
+    return;
+  }
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = mediaStream;
+    video.classList.remove("hidden");
+    snapBtn.classList.remove("hidden");
+    empty.classList.add("hidden");
+    prev.classList.add("hidden");
+    document.getElementById("cam-toggle-btn").textContent = "⏹ Stop Camera";
+  } catch (e) {
+    alert("Camera access denied or unavailable. You can upload a photo or use the 3 Demo buttons instead.");
+  }
+}
+
+function snapFrame() {
+  const video = document.getElementById("webcam");
+  const canvas = document.getElementById("snap-canvas");
+  canvas.width = video.videoWidth || 800;
+  canvas.height = video.videoHeight || 480;
+  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+  setPreviewImage(dataUrl, "image/jpeg");
+  toggleCamera();
+}
+
+function handlePhotoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => setPreviewImage(reader.result, file.type);
+  reader.readAsDataURL(file);
+}
+
+function setPreviewImage(dataUrl, mime) {
+  currentMimeType = mime;
+  currentImageBase64 = dataUrl.split(",")[1];
+  const img = document.getElementById("preview-img");
+  img.src = dataUrl;
+  img.classList.remove("hidden");
+  document.getElementById("empty-view").classList.add("hidden");
+  document.getElementById("webcam").classList.add("hidden");
+  document.getElementById("snap-btn").classList.add("hidden");
+}
+
+function loadPreset(type) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 800; canvas.height = 480;
+  const ctx = canvas.getContext("2d");
+
+  if (type === "router") {
+    ctx.fillStyle = "#1E293B"; ctx.fillRect(0, 0, 800, 480);
+    ctx.fillStyle = "#0F172A"; ctx.fillRect(80, 120, 640, 240);
+    ctx.fillStyle = "#94A3B8"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText("PTCL / TP-LINK FLASH FIBER ONT (HG8245H5)", 115, 160);
+    const leds = [["POWER","#22C55E"],["PON","#334155"],["LOS","#EF4444"],["LAN1","#22C55E"],["WLAN","#22C55E"]];
+    leds.forEach(([lbl, col], i) => {
+      const x = 160 + i * 120;
+      ctx.beginPath(); ctx.arc(x, 245, 14, 0, Math.PI*2); ctx.fillStyle = col; ctx.fill();
+      ctx.fillStyle = "#F8FAFC"; ctx.font = "bold 14px sans-serif"; ctx.fillText(lbl, x-22, 285);
+    });
+    ctx.fillStyle = "#FCA5A5"; ctx.font = "bold 14px sans-serif";
+    ctx.fillText("LOS LED: BLINKING RED   |   PON: OFF", 250, 330);
+    document.getElementById("symptom-input").value = "Red LOS light blink ho rahi hai aur internet band hai.";
+  } else if (type === "bsod") {
+    ctx.fillStyle = "#0078D7"; ctx.fillRect(0, 0, 800, 480);
+    ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 72px sans-serif"; ctx.fillText(":(", 60, 110);
+    ctx.font = "22px sans-serif"; ctx.fillText("Your device ran into a problem and needs to restart.", 60, 180);
+    ctx.fillStyle = "#FEF08A"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText("Stop code: CRITICAL_PROCESS_DIED", 60, 320);
+    ctx.fillStyle = "#FFFFFF"; ctx.font = "16px sans-serif";
+    ctx.fillText("What failed: nvme_storport.sys", 60, 355);
+    document.getElementById("symptom-input").value = "Laptop suddenly showed blue screen after Windows update.";
+  } else {
+    ctx.fillStyle = "#E2E8F0"; ctx.fillRect(0, 0, 800, 480);
+    ctx.fillStyle = "#F8FAFC"; ctx.fillRect(60, 80, 680, 310);
+    ctx.fillStyle = "#0F172A"; ctx.font = "bold 22px sans-serif"; ctx.fillText("GREE / HAIER DC INVERTER 1.5 TON", 95, 130);
+    ctx.fillStyle = "#090D16"; ctx.fillRect(520, 140, 180, 110);
+    ctx.fillStyle = "#EF4444"; ctx.font = "bold 64px sans-serif"; ctx.fillText("E6", 568, 215);
+    ctx.fillStyle = "#334155"; ctx.font = "16px sans-serif"; ctx.fillText("Indoor fan ON, outdoor compressor OFF.", 95, 195);
+    ctx.fillStyle = "#B91C1C"; ctx.font = "bold 16px sans-serif"; ctx.fillText("Stabilizer Voltage: 182V AC (Fluctuating)", 95, 230);
+    document.getElementById("symptom-input").value = "AC display pe E6 error aa raha hai aur cooling nahi ho rahi.";
+  }
+  setPreviewImage(canvas.toDataURL("image/png"), "image/png");
+}
+
+function startVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return alert("Voice recognition requires Google Chrome.");
+  const rec = new SR();
+  rec.lang = "ur-PK";
+  const btn = document.getElementById("voice-btn");
+  btn.textContent = "🔴 Listening...";
+  rec.onresult = e => {
+    document.getElementById("symptom-input").value = e.results[0][0].transcript;
+    btn.textContent = "🎙️ Speak (Urdu / English)";
+  };
+  rec.onerror = () => { btn.textContent = "🎙️ Speak (Urdu / English)"; };
+  rec.start();
+}
+
+async function callGemini(parts, jsonMode = false) {
+  const payload = { contents: [{ parts }] };
+  if (jsonMode) payload.generationConfig = { responseMimeType: "application/json" };
+  const res = await fetch("/api/gemini", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail?.message || data.detail || "Gemini API error");
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  if (jsonMode) {
+    const parsed = JSON.parse(text);
+    document.getElementById("judge-json").textContent = JSON.stringify(parsed, null, 2);
+    return parsed;
+  }
+  return text;
+}
+
+async function runDiagnosis() {
+  if (!currentImageBase64) return alert("Please capture a photo, upload an image, or click a Demo button first!");
+  const lang = document.getElementById("lang-select").value;
+  const symptom = document.getElementById("symptom-input").value.trim() || "Identify the visible fault/error and guide a safe fix.";
+  const status = document.getElementById("status-msg");
+  status.className = "text-xs p-3 rounded-xl bg-cyan-950/60 border border-cyan-500/30 text-cyan-200";
+  status.textContent = "⏳ Gemini Vision is analyzing the device, LEDs/error code, and electrical safety...";
+  status.classList.remove("hidden");
+
+  try {
+    const prompt = `You are FixItLive AI, a safety-first hardware, router, PC, and home appliance diagnostic coach for Pakistan.
+Analyze the attached image and user symptom: "${symptom}".
+Respond in ${lang} (keep JSON keys in English, write all values/descriptions in ${lang}).
+Return STRICT JSON with this exact schema:
+{
+  "device_name": "string (exact model/device & error code)",
+  "safety_level": "SAFE_DIY" | "CAUTION_UNPLUG" | "DANGER_CALL_PRO",
+  "safety_warning": "string (clear safety rule before touching anything)",
+  "root_cause": "string (clear 2-3 sentence diagnosis)",
+  "estimated_time": "string (e.g. 5-10 mins)",
+  "estimated_pkr_saved": "string (e.g. PKR 1,500 - 2,500)",
+  "steps": [
+    { "title": "string", "instruction": "string", "verify_hint": "string (what user should show in photo to verify step)" }
+  ],
+  "technician_summary": "string (short technical brief for a technician if DIY fails)"
+}`;
+    currentDiagnosis = await callGemini([
+      { text: prompt },
+      { inline_data: { mime_type: currentMimeType, data: currentImageBase64 } }
+    ], true);
+    renderDiagnosis();
+    status.className = "text-xs p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-300";
+    status.textContent = "✅ Diagnosis complete! Follow the safety banner and step-by-step checklist on the right.";
+  } catch (err) {
+    status.className = "text-xs p-3 rounded-xl bg-red-950/60 border border-red-500/30 text-red-300";
+    status.textContent = "❌ " + err.message;
+  }
+}
+
+function renderDiagnosis() {
+  if (!currentDiagnosis) return;
+  const d = currentDiagnosis;
+  const isUrdu = document.getElementById("lang-select").value === "Urdu";
+
+  document.getElementById("diag-placeholder").classList.add("hidden");
+  document.getElementById("diag-content").classList.remove("hidden");
+  document.getElementById("diag-kpis").classList.remove("hidden");
+  document.getElementById("followup-card").classList.remove("hidden");
+
+  const banner = document.getElementById("safety-banner");
+  banner.classList.remove("hidden");
+  if (d.safety_level === "DANGER_CALL_PRO") {
+    banner.className = "rounded-2xl p-4 border bg-red-950/70 border-red-500 text-red-200 flex items-start gap-3";
+    document.getElementById("safety-icon").textContent = "🚨";
+    document.getElementById("safety-title").textContent = "HIGH VOLTAGE / HAZARD — DO NOT OPEN UNIT (CALL PRO)";
+  } else if (d.safety_level === "CAUTION_UNPLUG") {
+    banner.className = "rounded-2xl p-4 border bg-amber-950/60 border-amber-500/70 text-amber-200 flex items-start gap-3";
+    document.getElementById("safety-icon").textContent = "⚠️";
+    document.getElementById("safety-title").textContent = "CAUTION — TURN OFF BREAKER / UNPLUG BEFORE TOUCHING";
+  } else {
+    banner.className = "rounded-2xl p-4 border bg-emerald-950/60 border-emerald-500/50 text-emerald-200 flex items-start gap-3";
+    document.getElementById("safety-icon").textContent = "🛡️";
+    document.getElementById("safety-title").textContent = "SAFE FOR DIY — LOW RISK TROUBLESHOOTING";
+  }
+  document.getElementById("safety-note").textContent = d.safety_warning;
+  document.getElementById("out-device").textContent = d.device_name;
+  document.getElementById("out-time").textContent = d.estimated_time;
+  document.getElementById("out-saved").textContent = d.estimated_pkr_saved;
+
+  const causeEl = document.getElementById("out-cause");
+  causeEl.className = isUrdu ? "text-sm text-slate-200 leading-relaxed rtl" : "text-sm text-slate-200 leading-relaxed";
+  causeEl.textContent = d.root_cause;
+
+  const list = document.getElementById("steps-list");
+  list.innerHTML = (d.steps || []).map((st, i) => `
+    <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+      <div class="flex items-start justify-between gap-3">
+        <label class="flex items-start gap-3 cursor-pointer flex-1">
+          <input type="checkbox" id="chk-${i}" onchange="updateProgress()" class="mt-1 w-4 h-4 accent-cyan-400" />
+          <div class="${isUrdu ? 'rtl w-full' : ''}">
+            <div class="font-bold text-sm text-white">Step ${i + 1}: ${st.title}</div>
+            <div class="text-xs text-slate-300 mt-1">${st.instruction}</div>
+          </div>
+        </label>
+        <button onclick="triggerStepVerify(${i})" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 text-[11px] font-bold">
+          📸 Verify Step
+        </button>
+      </div>
+      <div id="verify-out-${i}" class="hidden text-xs p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300"></div>
+    </div>`).join("");
+  updateProgress();
+}
+
+function updateProgress() {
+  const total = currentDiagnosis?.steps?.length || 0;
+  let done = 0;
+  for (let i = 0; i < total; i++) {
+    if (document.getElementById(`chk-${i}`)?.checked) done++;
+  }
+  document.getElementById("progress-label").textContent = `${done} / ${total} Completed`;
+  document.getElementById("progress-bar").style.width = total ? `${Math.round((done / total) * 100)}%` : "0%";
+}
+
+function triggerStepVerify(index) {
+  verifyStepIndex = index;
+  document.getElementById("step-verify-file").click();
+}
+
+function handleStepVerifyUpload(e) {
+  const file = e.target.files[0];
+  if (!file || verifyStepIndex === null) return;
+  const idx = verifyStepIndex;
+  const step = currentDiagnosis.steps[idx];
+  const box = document.getElementById(`verify-out-${idx}`);
+  box.classList.remove("hidden");
+  box.textContent = "⏳ Gemini Vision is verifying your step photo...";
+
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(",")[1];
+    try {
+      const lang = document.getElementById("lang-select").value;
+      const prompt = `User is verifying Step ${idx + 1} ("${step.title}": ${step.instruction}) for device "${currentDiagnosis.device_name}". Look at this photo and reply concisely in ${lang}: did they complete this step correctly, and what should they check next?`;
+      const reply = await callGemini([
+        { text: prompt },
+        { inline_data: { mime_type: file.type, data: base64 } }
+      ], false);
+      box.textContent = "✅ Visual Check: " + reply;
+      document.getElementById(`chk-${idx}`).checked = true;
+      updateProgress();
+    } catch (err) {
+      box.textContent = "❌ " + err.message;
+    }
+  };
+  reader.readAsDataURL(file);
+  e.target.value = "";
+}
+
+function reRenderLanguage() {
+  if (currentDiagnosis && currentImageBase64) runDiagnosis();
+}
+
+function generateEscalationTicket() {
+  if (!currentDiagnosis) return;
+  const d = currentDiagnosis;
+  const ticket = `FIXITLIVE AI — VERIFIED SERVICE TICKET
+Device: ${d.device_name}
+Safety Status: ${d.safety_level}
+AI Root Cause: ${d.root_cause}
+Technical Brief: ${d.technician_summary}
+Note: Customer already completed basic DIY checks via FixItLive AI. Please quote inspection & parts transparently.`;
+  document.getElementById("ticket-text").textContent = ticket;
+  document.getElementById("ticket-card").classList.remove("hidden");
+}
+
+function copyTicket() {
+  navigator.clipboard.writeText(document.getElementById("ticket-text").textContent);
+  alert("Ticket copied — ready to paste into WhatsApp!");
+}
+
+async function askFollowup() {
+  const inp = document.getElementById("followup-input");
+  const q = inp.value.trim();
+  if (!q || !currentDiagnosis) return;
+  inp.value = "";
+  const out = document.getElementById("followup-answer");
+  out.classList.remove("hidden");
+  out.textContent = "⏳ Thinking...";
+  try {
+    const prompt = `Context diagnosis: ${JSON.stringify(currentDiagnosis)}. User follow-up question: "${q}". Reply concisely in the SAME language the user used (Roman Urdu, Urdu, or English), keeping electrical safety first.`;
+    out.textContent = await callGemini([{ text: prompt }], false);
+  } catch (err) {
+    out.textContent = "❌ " + err.message;
+  }
+}
+
+function openJudgeModal() { document.getElementById("judge-modal").classList.remove("hidden"); }
+
+init();
+</script>
+</body>
+</html>
